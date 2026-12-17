@@ -149,6 +149,7 @@ function rewardStanding(data) {
 }
 
 function calculateTimeLeft(data) {
+  if (!data) return null;
   Moment.locale("en");
   var dt = data;
   var endDate = moment(dt);
@@ -156,6 +157,7 @@ function calculateTimeLeft(data) {
 }
 
 function calculateDaysLeft(data) {
+  if (!data) return null;
   Moment.locale("en");
   var dt = data;
   var endDate = moment(dt);
@@ -181,40 +183,27 @@ class App extends Component {
   }
 
   async getRepo() {
-    var axiosInstance = axios.create({
-      baseURL: "https://ws.warframestat.us/"
-    });
     try {
-      let res = await axiosInstance.get("/pc");
+      const { data } = await axios.get("https://api.warframestat.us/pc");
+      const cetusBounty = (data.syndicateMissions || []).find(
+        mission => mission.syndicateKey === "Ostrons" || mission.syndicate === "Ostrons"
+      );
+      const voidTrader = data.voidTrader || {};
+      const now = Date.now();
       this.setState({
-        newsList: res.data.news,
-        cetusCycle: res.data.cetusCycle,
-        cetusBounty: this.getSyndicate(res.data.syndicateMissions),
-        cetusBountyJobs: await this.getSyndicateJobs(
-          res.data.syndicateMissions
-        ),
-        voidTrader: res.data.voidTrader
+        newsList: data.news || [],
+        cetusCycle: data.cetusCycle || {},
+        cetusBounty: cetusBounty || {},
+        cetusBountyJobs: (cetusBounty && cetusBounty.jobs) || [],
+        voidTrader: {
+          ...voidTrader,
+          active: typeof voidTrader.active === "boolean"
+            ? voidTrader.active
+            : Date.parse(voidTrader.activation) <= now && now < Date.parse(voidTrader.expiry)
+        }
       });
     } catch (err) {
       console.error(err);
-    }
-  }
-
-  getSyndicate(cetusData) {
-    for (var i = 0; i <= cetusData.length; i++) {
-      if (cetusData[i].syndicate.includes("Ostrons")) {
-        return cetusData[i];
-      } else {
-      }
-    }
-  }
-
-  getSyndicateJobs(cetusData) {
-    for (var i = 0; i <= cetusData.length; i++) {
-      if (cetusData[i].syndicate.includes("Ostrons")) {
-        return cetusData[i].jobs;
-      } else {
-      }
     }
   }
 
@@ -267,7 +256,7 @@ class App extends Component {
           <div className="newsMarquee">
             <Marquee
               text={Object.keys(newsData).map(key => (
-                <span>
+                <span key={newsData[key].id || key}>
                   <a
                     className="newsText"
                     href={newsData[key].link}
@@ -358,7 +347,7 @@ class App extends Component {
                   </Typography>
                   <List component="nav">
                     {Object.keys(cetusDataJobs).map(key => (
-                      <div>
+                      <div key={cetusDataJobs[key].id || key}>
                         <ListItem>
                           <ListItemText
                             className="bountyText"
@@ -375,11 +364,11 @@ class App extends Component {
                             }
                           />
                           <div className="rewardPoolChips">
-                            {cetusDataJobs[key].rewardPool.map(data => {
+                            {[...new Set(cetusDataJobs[key].rewardPool)].map(data => {
                               return (
                                 <Chip
                                   className="rewardPoolChip"
-                                  key={data.key}
+                                  key={data}
                                   label={data}
                                   avatar={rewardPoolAvatar(data)}
                                 />
